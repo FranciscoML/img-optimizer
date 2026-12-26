@@ -1,165 +1,292 @@
-# Dra. Valeria Aylas — Landing Page
+# 🖼 Visuals Optimizer — img-optimizer
 
-Sitio web profesional para **Dra. Valeria Aylas**, especialista en Medicina Física y Rehabilitación (Lima, Perú). Incluye sistema de agendamiento de citas conectado a Google Calendar y Gmail vía Google Apps Script.
+Entorno de optimización de imágenes y videos basado en **Gulp 4 + Sharp + ffmpeg**.
+Procesa archivos desde `../raw` y genera resultados optimizados en `../src`, manteniendo la misma estructura de carpetas.
 
-🌐 **Live:** [dra-valeria-aylas.vercel.app](https://dra-valeria-aylas.vercel.app)
-
----
-
-## Stack
-
-| Capa | Tecnología |
-|------|-----------|
-| Frontend | HTML5 + CSS3 + Vanilla JS (sin frameworks) |
-| Fuentes | Playfair Display + Jost (Google Fonts) |
-| Deploy | Vercel (auto-deploy desde GitHub `main`) |
-| Backend | Google Apps Script (Web App) |
-| Calendario | Google Calendar API (via Apps Script) |
-| Email | Gmail API (via Apps Script) |
+El perfil por defecto está ajustado para un **buen equilibrio entre calidad y peso** (sin agrandar archivos ni cambiar dimensiones de imagen).
 
 ---
 
-## Estructura del repositorio
+## ✅ Qué hace este proyecto
 
-```
-dra.valeria.aylas/
-├── index.html          # Página principal (todo-en-uno: HTML + CSS inline + JS inline)
-├── fonts/
-│   └── poorich.ttf     # Fuente utilizada para encabezados
-├── img/
-│   ├── brand.webp      # Logotipo
-│   └── dra-valeria-aylas.jpg   # Foto de la doctora (agregar manualmente)
-└── README.md
-```
+### Imágenes (JPG / JPEG / PNG / WebP / GIF)
+- Optimiza imágenes **sin cambiar sus dimensiones**.
+- Detecta el formato real por **magic bytes** (no confía solo en la extensión).
+- Aplica compresión según el tipo de archivo (configurable en `CONFIG`).
+- Si la versión optimizada **no pesa menos**, conserva el original.
+- Si una imagen tiene metadatos/estructura problemática, reintenta en modo permisivo; si aun así falla, hace *copy-through* del original.
+- **GIF**: se copia tal cual (*copy-through*) porque Sharp no reencoda GIF animado.
 
-> **Nota:** Vercel sirve `index.html` como entry point. El CSS y JS están embebidos inline en ese archivo para garantizar que los cambios apliquen sin depender de caché de archivos externos.
+### Videos
+- **MP4 → MP4**: recomprime video con `ffmpeg` (H.264 + AAC) para reducir peso.
+- **MOV → MP4**: convierte archivos `.mov` a `.mp4` optimizado en `../src`.
+- **MP4 → WebP animado**: convierte MP4 a WebP animado (sin audio).
+- Si el MP4/MOV comprimido queda más pesado que el original, se conserva/copia el original.
 
----
-
-## Flujo de agendamiento
-
-```
-Usuario selecciona fecha
-        ↓
-GET /exec?action=disponibilidad&fecha=YYYY-MM-DD
-        ↓
-Apps Script consulta Google Calendar
-        ↓
-Devuelve array de slots ocupados → se deshabilitan en el <select>
-        ↓
-Usuario completa formulario y envía
-        ↓
-POST /exec  {name, email, phone, date, time, service, notes}
-        ↓
-Apps Script:
-  1. Valida campos y disponibilidad
-  2. Crea evento en Google Calendar
-  3. Envía email de confirmación al paciente
-  4. Envía notificación a la doctora
-        ↓
-Frontend abre WhatsApp con resumen de la cita
-```
+### Utilidades
+- Replica automáticamente la estructura de subcarpetas de `../raw` en `../src`.
+- Muestra resumen final con conteos, errores, ahorro de peso y tiempo total.
+- Modo `watch` para procesar cambios en caliente.
 
 ---
 
-## Configuración inicial (primera vez)
+## 📁 Estructura esperada
 
-### 1. Google Apps Script
+Este `gulpfile.js` está pensado para ejecutarse dentro de una carpeta de trabajo (por ejemplo `files/` o `codigos/`) y usar rutas relativas:
 
-1. Abre [script.google.com](https://script.google.com) con el Gmail de la doctora
-2. Crea un nuevo proyecto → pega el contenido de `Code.gs`
-3. Edita las constantes en `CONFIG`:
-   ```javascript
-   DRA_EMAIL:  "email.real@gmail.com",
-   WA_NUMERO:  "51XXXXXXXXX",
-   ```
-4. Ve a ⚙️ **Configuración del proyecto** → zona horaria → `(GMT-05:00) America/Lima`
-5. **Implementar** → Nueva implementación → Aplicación web:
-   - Ejecutar como: **Yo**
-   - Acceso: **Cualquier persona**
-6. Copia la URL `/exec` generada
-
-### 2. Conectar frontend
-
-En `index.html`, reemplaza el valor de `APPS_SCRIPT_URL`:
-
-```javascript
-var APPS_SCRIPT_URL = 'https://script.google.com/macros/s/TU_ID/exec';
+```text
+visuals/
+├── raw/                  # Origen (alta calidad)
+│   ├── imagenes/
+│   └── videos/
+├── src/                  # Destino optimizado (se crea/actualiza automáticamente)
+│   ├── imagenes/
+│   └── videos/
+└── files/                # Carpeta donde está este proyecto (gulpfile, package.json)
+    ├── gulpfile.js
+    ├── package.json
+    └── README.md
 ```
 
-### 3. Deploy
-
-Haz commit y push a `main` → Vercel redespliega automáticamente en ~30 segundos.
+> Las rutas se configuran en `CONFIG.rawBase` y `CONFIG.destino` (por defecto `../raw` y `../src`).
 
 ---
 
-## Endpoints del Apps Script
+## ⚙️ Requisitos
 
-### `GET ?action=disponibilidad&fecha=YYYY-MM-DD`
+- **Node.js** + **npm** (para ejecutar Gulp y dependencias JS)
+- **ffmpeg** instalado en el sistema (obligatorio para tareas de video)
+- Linux/macOS/WSL recomendado (probado en entorno Linux)
 
-Devuelve los slots ocupados para una fecha.
+### Instalar ffmpeg (Debian/Ubuntu/Linux Mint)
 
-```json
-{
-  "success": true,
-  "message": "OK",
-  "data": {
-    "ocupados": ["11:00", "12:00", "13:00"]
-  }
+```bash
+sudo apt update
+sudo apt install ffmpeg
+```
+
+Verificar instalación:
+
+```bash
+ffmpeg -version
+```
+
+---
+
+## 📦 Instalación
+
+Desde la carpeta donde está `package.json`:
+
+```bash
+npm install
+```
+
+---
+
+## 🚀 Comandos disponibles
+
+Ejecuta los comandos desde esta carpeta:
+
+| Comando | Qué hace |
+|---|---|
+| `npx gulp` | Tarea por defecto: crea estructura + optimiza imágenes + comprime MP4 + convierte MOV a MP4 (en paralelo) + resumen |
+| `npx gulp optimizar` | Solo imágenes (JPG/JPEG/PNG/WebP/GIF) |
+| `npx gulp videos` | Solo videos MP4 → MP4 (compresión) |
+| `npx gulp mov` | Solo videos MOV → MP4 (conversión + compresión) |
+| `npx gulp convertir` | Solo videos MP4 → WebP animado |
+| `npx gulp todo` | Imágenes + MP4→MP4 + MOV→MP4 + MP4→WebP (en paralelo) |
+| `npx gulp estructura` | Solo replica carpetas de `../raw` en `../src` |
+| `npx gulp watch` | Ejecuta procesamiento inicial (imágenes + MP4 + MOV) y queda vigilando cambios en `../raw` |
+
+> También puedes usar `gulp ...` si tienes Gulp CLI instalado globalmente, pero `npx gulp` funciona con la dependencia local del proyecto.
+
+---
+
+## 🔧 Configuración (calidad / peso)
+
+Toda la configuración está en el bloque `CONFIG` al inicio de `gulpfile.js`.
+El perfil actual busca **buena calidad con peso contenido**.
+
+### 1) Rutas
+
+```js
+rawBase: '../raw',  // origen
+destino: '../src',  // destino
+```
+
+- `rawBase`: carpeta de entrada.
+- `destino`: carpeta de salida.
+
+### 2) JPG / JPEG (`CONFIG.jpg`)
+
+```js
+jpg: {
+  quality           : 72,
+  mozjpeg           : true,
+  chromaSubsampling : '4:2:0',
 }
 ```
 
-### `POST /exec` — body JSON
+- `quality` (0–100): mayor valor = mejor calidad y más peso.
+  - Recomendado: **68–78** para buen equilibrio.
+- `mozjpeg` (`true/false`): usa encoder MozJPEG (suele dar mejor relación calidad/peso).
+- `chromaSubsampling` (`4:2:0`, `4:4:4`, etc.): `4:2:0` reduce peso con pérdida cromática poco visible en fotos.
 
-Agenda una cita nueva.
+### 3) PNG (`CONFIG.png`)
 
-```json
-{
-  "name":    "Juan",
-  "lastname": "Pérez",
-  "email":   "juan@ejemplo.com",
-  "phone":   "+51 999 888 777",
-  "date":    "2026-04-15",
-  "time":    "10:00",
-  "service": "Evaluación funcional",
-  "notes":   "Opcional"
+```js
+png: {
+  qualityMax       : 75,
+  compressionLevel : 9,
+  effort           : 10,
 }
 ```
 
-Respuesta exitosa:
-```json
-{
-  "success": true,
-  "message": "Cita agendada con éxito.",
-  "data": {
-    "evento_id": "...",
-    "inicio": "2026-04-15 10:00",
-    "fin":    "2026-04-15 11:00"
-  }
+- `qualityMax` (0–100): tope de calidad usado por Sharp en la optimización/cuantización.
+  - Recomendado: **70–80** para equilibrio.
+- `compressionLevel` (0–9): compresión zlib. `9` = más compresión (más lento, sin pérdida extra).
+- `effort` (1–10): esfuerzo de optimización. `10` = mejor peso, más tiempo.
+
+### 4) WebP (`CONFIG.webp_img`)
+
+```js
+webp_img: {
+  quality  : 75,
+  effort   : 5,
+  lossless : false,
 }
 ```
 
----
+- `quality` (0–100): mayor valor = mejor calidad y más peso.
+  - Recomendado: **68–80**.
+- `effort` (0–6): más esfuerzo = mejor compresión (más lento).
+- `lossless` (`true/false`):
+  - `false`: con pérdida (normalmente mucho menor peso).
+  - `true`: sin pérdida (más peso).
 
-## Pruebas del Apps Script (sin deploy)
+### 5) MP4 / MOV → MP4 (`CONFIG.mp4`)
 
-Desde el editor de Apps Script, selecciona la función en el menú desplegable y presiona ▶:
-
-| Función | Qué prueba |
-|---------|-----------|
-| `testDoGet()` | Consulta disponibilidad del 17/03/2026 |
-| `testDoPost()` | Agenda una cita de prueba el 15/04/2026 a las 12:00 |
-| `testHealthCheck()` | Verifica que la API responde |
-
-> ⚠️ **No ejecutes `doGet` ni `doPost` directamente con ▶** — sin el objeto `e` siempre lanzan error. Usa las funciones `test*`.
-
----
-
-## Slots de horario disponibles
-
-```
-08:00 · 09:00 · 10:00 · 11:00 · 12:00
-14:00 · 15:00 · 16:00 · 17:00 · 18:00 · 19:00 · 20:00
+```js
+mp4: {
+  crf        : 23,
+  preset     : 'slow',
+  audioBit   : '128k',
+  videoCodec : 'libx264',
+  audioCodec : 'aac',
+}
 ```
 
-Configurables en `CONFIG.HORA_INICIO` / `CONFIG.HORA_FIN` (Apps Script) y en el array `ALL_TIMES` del JS del frontend.
+- `crf` (0–51): controla calidad/peso en H.264.
+  - Menor = más calidad y más peso.
+  - Mayor = menos calidad y menos peso.
+  - Referencia práctica: **20 (alta)**, **23 (buena, equilibrio)**, **28 (más liviana)**.
+- `preset` (`ultrafast` ... `veryslow`): velocidad de codificación.
+  - Más lento = mejor compresión a calidad similar.
+  - `slow` es un buen balance calidad/peso/tiempo.
+- `audioBit`: bitrate de audio AAC (ej. `96k`, `128k`, `192k`).
+- `videoCodec`: codec de video (por defecto `libx264`).
+- `audioCodec`: codec de audio (por defecto `aac`).
+
+### 6) MP4 → WebP animado (`CONFIG.mp4ToWebp`)
+
+```js
+mp4ToWebp: {
+  quality  : 78,
+  fps      : 24,
+  loop     : 0,
+}
+```
+
+- `quality` (0–100): calidad visual del WebP animado.
+  - Recomendado: **70–85**.
+- `fps`: cuadros por segundo de salida.
+  - Menos FPS = menos peso (pero animación menos fluida).
+- `loop`: número de repeticiones (`0` = infinito).
+
+---
+
+## 🧠 Cómo funciona cada flujo (detalle)
+
+### Flujo de imágenes (`optimizarImagenes` / `optimizarImagen()`)
+1. Escanea `../raw/**/*.{jpg,jpeg,png,webp,gif}`.
+2. Lee cada archivo en binario desde disco.
+3. Detecta el formato real por magic bytes (JPG/PNG/GIF/WebP).
+4. Si la extensión no coincide con el formato real, lo informa en consola y procesa según el formato real.
+5. Optimiza con `sharp` usando la configuración de `CONFIG`.
+6. Compara tamaños: solo guarda el resultado si pesa menos que el original.
+7. Si falla en modo estricto, reintenta en modo permisivo.
+8. Si no se puede optimizar, conserva/copia el original.
+
+### Flujo MP4 → MP4 (`comprimirVideos` / `reducirMp4()`)
+1. Verifica que `ffmpeg` esté disponible.
+2. Busca `../raw/**/*.mp4`.
+3. Calcula la ruta de salida espejando la estructura en `../src`.
+4. Ejecuta `ffmpeg` con H.264 (`crf`, `preset`) + AAC (`audioBit`).
+5. Si el archivo final pesa más, copia el original.
+
+### Flujo MOV → MP4 (`comprimirMov` / `reducirMov()`)
+1. Verifica que `ffmpeg` esté disponible.
+2. Busca `../raw/**/*.mov`.
+3. Convierte a `.mp4` en `../src` usando la misma configuración de calidad/peso (`CONFIG.mp4`).
+4. Si el resultado pesa más, copia el original.
+
+### Flujo MP4 → WebP animado (`convertirVideos` / `convertirMp4AWebp()`)
+1. Verifica que `ffmpeg` esté disponible.
+2. Busca `../raw/**/*.mp4`.
+3. Convierte a `.webp` animado con `libwebp` usando `CONFIG.mp4ToWebp`.
+4. Exporta sin audio (`-an`) porque WebP animado no lo soporta.
+
+### Watch (`watch`)
+- Vigila cambios (`add`/`change`) en `../raw` para:
+  - Imágenes (`jpg,jpeg,png,webp,gif`) → optimiza imágenes
+  - MP4 → comprime MP4
+  - MOV → convierte a MP4
+- No dispara automáticamente la conversión MP4 → WebP (esa se ejecuta con `npx gulp convertir` o `npx gulp todo`).
+
+---
+
+## 📊 Resumen de salida en consola
+
+Al finalizar, el script imprime un resumen con:
+- Tiempo total de ejecución
+- Imágenes: optimizadas / ya óptimas / copiadas / errores / ahorro total
+- MP4→MP4: comprimidos / errores / ahorro total
+- MOV→MP4: convertidos-comprimidos / errores / ahorro total
+- MP4→WebP: convertidos / errores
+
+Esto ayuda a validar rápidamente el impacto real de la optimización.
+
+---
+
+## 🧩 Dependencias del proyecto
+
+### NPM (declared en `package.json`)
+- `gulp` (tareas)
+- `sharp` (procesamiento de imágenes)
+- `vinyl` / `vinyl-fs` (manejo de archivos en pipelines)
+- `through2` (transform streams)
+- `ansi-colors` + `fancy-log` (salida en consola)
+- `plugin-error` (utilidad de errores para plugins/gulp)
+
+### Sistema
+- `ffmpeg` (obligatorio para videos)
+
+---
+
+## ✅ Recomendaciones prácticas de calidad/peso
+
+- **Fotos web (JPG/WebP)**: empieza con `72–75` de calidad.
+- **PNG con transparencia/gráficos**: mantén `compressionLevel: 9` y `effort: 10`; ajusta `qualityMax` si quieres más reducción.
+- **Videos web (H.264)**: `crf 22–24` + `preset slow` suele dar muy buen resultado.
+- **Si priorizas calidad**: baja `crf` (ej. 20–22) o sube `quality` en imágenes.
+- **Si priorizas peso**: sube `crf` (ej. 26–28) o baja `quality` en imágenes.
+
+---
+
+## ⚠️ Notas y limitaciones
+
+- No se redimensionan imágenes (solo compresión/optimización).
+- Los GIF no se recomprimen; se copian tal cual.
+- La conversión a WebP animado elimina el audio.
+- `ffmpeg` debe estar instalado para cualquier tarea de video.
+- Si un resultado optimizado pesa más que el original, se conserva el original (comportamiento seguro).
